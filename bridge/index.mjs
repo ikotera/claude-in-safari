@@ -16,6 +16,7 @@ import { fileURLToPath } from "node:url";
 import crypto from "node:crypto";
 import { viewportToScreen } from "./coords.mjs";
 import { ANTHROPIC_TOOLS } from "./tool-schemas.mjs";
+import { ensureToken, authHeaders, makeVerifyClient, TOKEN_FILE } from "./auth.mjs";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -32,7 +33,11 @@ const PING_MS = 15000;
 // ---------------------------------------------------------------------------
 
 function serve() {
-  const wss = new WebSocketServer({ host: HOST, port: PORT });
+  // Reject browser pages (Origin), DNS rebinding (Host) and unauthenticated
+  // local processes (shared token) before the WebSocket upgrade. See auth.mjs.
+  const token = ensureToken();
+  const verifyClient = makeVerifyClient({ host: HOST, port: PORT, token, onReject: (why) => log(`rejected connection: ${why}`) });
+  const wss = new WebSocketServer({ host: HOST, port: PORT, verifyClient });
   const extensions = new Set();       // ws connections that are Safari extensions
   const pending = new Map();          // requestId -> mcp ws that is awaiting it
 
@@ -476,7 +481,7 @@ function ensureMcpConfig() {
       "claude-in-safari": {
         command: process.execPath,
         args: [SELF_PATH, "mcp"],
-        env: { CIS_PORT: String(PORT), CIS_HOST: HOST },
+        env: { CIS_PORT: String(PORT), CIS_HOST: HOST, ...(process.env.CIS_TOKEN_FILE ? { CIS_TOKEN_FILE: TOKEN_FILE } : {}) },
       },
     },
   };
@@ -958,7 +963,7 @@ async function connectToDaemon() {
   const open = () => {
     if (opening) return opening;
     opening = new Promise((resolve) => {
-      const sock = new WebSocket(WS_URL);
+      const sock = new WebSocket(WS_URL, { headers: authHeaders() });
       sock.on("open", () => {
         connected = true; ws = sock; opening = null;
         sock.send(JSON.stringify({ type: "hello", role: "mcp" }));
@@ -1011,7 +1016,7 @@ async function ensureDaemon() {
 
 function canConnect() {
   return new Promise((resolve) => {
-    const ws = new WebSocket(WS_URL);
+    const ws = new WebSocket(WS_URL, { headers: authHeaders() });
     const done = (ok) => { try { ws.terminate(); } catch {} resolve(ok); };
     ws.on("open", () => done(true));
     ws.on("error", () => done(false));

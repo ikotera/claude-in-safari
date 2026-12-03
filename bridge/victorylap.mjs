@@ -1,8 +1,9 @@
 import { WebSocket } from "ws";
+import { authHeaders } from "./auth.mjs";
 import crypto from "node:crypto";
 import fs from "node:fs";
 
-const ws = new WebSocket("ws://127.0.0.1:8787");
+const ws = new WebSocket("ws://127.0.0.1:8787", { headers: authHeaders() });
 const waiters = new Map();
 const call = (tool, params = {}) => new Promise((res) => {
   const id = crypto.randomUUID();

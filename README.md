@@ -112,6 +112,14 @@ optional **SerpAPI** key.
 - Keys are stored in **macOS Keychain**, read only at call time, never logged.
 - Coordinate/computer-use requires you to grant **Accessibility** to the helper.
 
+### 中継（bridge）の接続認証（この fork での追加）
+
+- `ws://127.0.0.1:8787` への接続は、WebSocket の upgrade 前に `bridge/auth.mjs` で検査する。`Origin` ヘッダー付き（ブラウザの Web ページ）は 403、`Host` が `127.0.0.1:<port>` / `localhost:<port>` 以外（DNS リバインド）は 403、`X-CIS-Token` ヘッダーが無い・違う場合は 401 で拒否する（比較は `crypto.timingSafeEqual`）。
+- トークンは中継の初回起動時に 32 バイトの乱数（16 進）で作り、`~/Library/Application Support/Claude in Safari/bridge-token`（権限 0600）に保存する。作り直すときはこのファイルを消して中継を再起動する。`CIS_TOKEN_FILE` で場所を変えられる（Safari 拡張は既定の場所しか読めない）。
+- Safari 拡張のネイティブ側（サンドボックス内の appex）は、エンタイトルメント `com.apple.security.temporary-exception.files.home-relative-path.read-only` でこのファイルだけを読み、ヘッダーに付けて接続する。ad-hoc 署名でも動く。MCP モード（`index.mjs mcp`）とテスト用スクリプトは同じファイルを読む。
+- `scripts/setup.sh` は launchd の plist に `PATH` と `CIS_CLAUDE`（Claude Code CLI のパス。既定は `command -v claude`）を書く。`CIS_NODE`・`CIS_PATH` で node のパスと PATH を上書きできる。
+- 動作確認: `cd bridge && node test-auth.mjs`（起動中の中継に対して拒否・許可と MCP 子プロセスの接続を確かめる）。
+
 ## Develop / test
 
 ```sh

@@ -4,6 +4,7 @@
 import { spawn } from "node:child_process";
 import http from "node:http";
 import { WebSocket } from "ws";
+import { authHeaders } from "./auth.mjs";
 import crypto from "node:crypto";
 
 const PORT = process.env.CIS_PORT || "8906";
@@ -36,7 +37,7 @@ const daemon = spawn(process.execPath, ["index.mjs", "serve"], {
 });
 await sleep(700);
 
-const ws = new WebSocket(URL);
+const ws = new WebSocket(URL, { headers: authHeaders() });
 const waiters = new Map();
 const call = (tool, params = {}) => new Promise((res) => { const id = crypto.randomUUID(); waiters.set(id, res); ws.send(JSON.stringify({ type: "tool", id, tool, params })); setTimeout(() => { if (waiters.has(id)) { waiters.delete(id); res({ ok: false, code: "TIMEOUT" }); } }, 6000); });
 ws.on("message", (b) => { const m = JSON.parse(b.toString()); if (m.type === "result" && waiters.has(m.id)) { waiters.get(m.id)(m); waiters.delete(m.id); } });

@@ -4,6 +4,7 @@
 // answer approval.request messages.
 import { spawn } from "node:child_process";
 import { WebSocket } from "ws";
+import { authHeaders } from "./auth.mjs";
 import crypto from "node:crypto";
 
 const PORT = process.env.CIS_PORT || "8905";
@@ -18,7 +19,7 @@ await sleep(700);
 // Mock extension that also acts as the "sidebar": its approval policy is
 // switchable so we can test approve and deny.
 let approvalPolicy = "approve";
-const ext = new WebSocket(URL);
+const ext = new WebSocket(URL, { headers: authHeaders() });
 ext.on("open", () => ext.send(JSON.stringify({ type: "hello", role: "extension", platform: "macos" })));
 ext.on("message", (b) => {
   const m = JSON.parse(b.toString());
@@ -29,7 +30,7 @@ ext.on("message", (b) => {
 await new Promise((r) => ext.on("open", r));
 await sleep(200);
 
-const agent = new WebSocket(URL);
+const agent = new WebSocket(URL, { headers: authHeaders() });
 const waiters = new Map();
 const call = (tool, params = {}) => new Promise((res) => { const id = crypto.randomUUID(); waiters.set(id, res); agent.send(JSON.stringify({ type: "tool", id, tool, params })); setTimeout(() => { if (waiters.has(id)) { waiters.delete(id); res({ ok: false, code: "TIMEOUT" }); } }, 6000); });
 agent.on("message", (b) => { const m = JSON.parse(b.toString()); if (m.type === "result" && waiters.has(m.id)) { waiters.get(m.id)(m); waiters.delete(m.id); } });

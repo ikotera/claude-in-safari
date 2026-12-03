@@ -9,7 +9,13 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 BRIDGE="$ROOT/bridge/index.mjs"
 LABEL="${CIS_LAUNCHD_LABEL:-com.claude-in-safari.bridge}"
 PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
-NODE="$(command -v node || true)"
+NODE="${CIS_NODE:-$(command -v node || true)}"
+# Environment for the launchd daemon (launchd starts with a minimal PATH, so the
+# sidebar's `claude -p` and its hooks would not find node/claude otherwise).
+#   CIS_CLAUDE : path to the Claude Code CLI (default: `command -v claude`)
+#   CIS_PATH   : PATH for the daemon (default: node's dir + Homebrew + system)
+CLAUDE_BIN="${CIS_CLAUDE:-$(command -v claude || true)}"
+DAEMON_PATH="${CIS_PATH:-$(dirname "$NODE"):/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin}"
 
 [ -z "$NODE" ] && { echo "✗ Node.js not found. Install Node 18+ first (https://nodejs.org)."; exit 1; }
 
@@ -29,6 +35,10 @@ cat > "$PLIST" <<EOF
   <key>RunAtLoad</key><true/>
   <key>KeepAlive</key><true/>
   <key>ThrottleInterval</key><integer>5</integer>
+  <key>EnvironmentVariables</key><dict>
+    <key>PATH</key><string>$DAEMON_PATH</string>${CLAUDE_BIN:+
+    <key>CIS_CLAUDE</key><string>$CLAUDE_BIN</string>}
+  </dict>
   <key>StandardErrorPath</key><string>$HOME/Library/Logs/claude-in-safari-bridge-stderr.log</string>
 </dict></plist>
 EOF

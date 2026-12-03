@@ -2,9 +2,10 @@
 // on :8787. Exercises the full tool surface end-to-end. Run with Safari open
 // and the extension enabled.
 import { WebSocket } from "ws";
+import { authHeaders } from "./auth.mjs";
 import crypto from "node:crypto";
 
-const ws = new WebSocket("ws://127.0.0.1:8787");
+const ws = new WebSocket("ws://127.0.0.1:8787", { headers: authHeaders() });
 const waiters = new Map();
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const call = (tool, params = {}) => new Promise((res) => {

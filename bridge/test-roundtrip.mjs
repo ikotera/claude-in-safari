@@ -1,5 +1,6 @@
 // Smoke test: daemon routes an MCP tool call to a mock extension and back.
 import { WebSocket } from "ws";
+import { authHeaders } from "./auth.mjs";
 import { spawn } from "node:child_process";
 import crypto from "node:crypto";
 
@@ -16,7 +17,7 @@ const daemon = spawn(process.execPath, ["index.mjs", "serve"], {
 await sleep(600);
 
 // Mock Safari extension.
-const ext = new WebSocket(URL);
+const ext = new WebSocket(URL, { headers: authHeaders() });
 await new Promise((r) => ext.on("open", r));
 ext.send(JSON.stringify({ type: "hello", role: "extension", platform: "macos" }));
 ext.on("message", (b) => {
@@ -29,7 +30,7 @@ ext.on("message", (b) => {
 await sleep(200);
 
 // Mock MCP client.
-const mcp = new WebSocket(URL);
+const mcp = new WebSocket(URL, { headers: authHeaders() });
 await new Promise((r) => mcp.on("open", r));
 mcp.send(JSON.stringify({ type: "hello", role: "mcp" }));
 

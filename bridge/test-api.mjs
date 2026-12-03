@@ -4,6 +4,7 @@
 import { spawn } from "node:child_process";
 import http from "node:http";
 import { WebSocket } from "ws";
+import { authHeaders } from "./auth.mjs";
 
 const PORT = "8909";
 const ANTHRO_PORT = 8910;
@@ -41,7 +42,7 @@ await new Promise((r) => anthro.listen(ANTHRO_PORT, "127.0.0.1", r));
 
 function daemon(env) { return spawn(process.execPath, ["index.mjs", "serve"], { env: { ...process.env, ...env }, stdio: "ignore" }); }
 function connect(port) {
-  const ws = new WebSocket(`ws://127.0.0.1:${port}`);
+  const ws = new WebSocket(`ws://127.0.0.1:${port}`, { headers: authHeaders() });
   return new Promise((r) => ws.on("open", () => { ws.send(JSON.stringify({ type: "hello", role: "mcp" })); r(ws); }));
 }
 

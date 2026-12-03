@@ -10,6 +10,7 @@
 
 import { spawn } from "node:child_process";
 import { WebSocket } from "ws";
+import { authHeaders } from "./auth.mjs";
 import crypto from "node:crypto";
 
 const PORT = process.env.CIS_PORT || "8903";
@@ -26,7 +27,7 @@ function startDaemon() {
 function resilientExtension() {
   let ws;
   const connect = () => {
-    ws = new WebSocket(URL);
+    ws = new WebSocket(URL, { headers: authHeaders() });
     ws.on("open", () => ws.send(JSON.stringify({ type: "hello", role: "extension", platform: "macos" })));
     ws.on("message", (b) => {
       const m = JSON.parse(b.toString());
@@ -45,7 +46,7 @@ function resilientClient() {
   const waiters = new Map();
   let ws = null, connected = false;
   const open = () => new Promise((resolve) => {
-    const sock = new WebSocket(URL);
+    const sock = new WebSocket(URL, { headers: authHeaders() });
     sock.on("open", () => { connected = true; ws = sock; sock.send(JSON.stringify({ type: "hello", role: "mcp" })); resolve(); });
     sock.on("message", (b) => { const m = JSON.parse(b.toString()); if (m.type === "result" && waiters.has(m.id)) { waiters.get(m.id)(m); waiters.delete(m.id); } });
     sock.on("close", () => { connected = false; ws = null; setTimeout(() => { if (!connected) open().catch(() => {}); }, 400); });

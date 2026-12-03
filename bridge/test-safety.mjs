@@ -5,6 +5,7 @@
 // a live approver is covered by test-approval.mjs. No real clicks are fired.
 import { spawn } from "node:child_process";
 import { WebSocket } from "ws";
+import { authHeaders } from "./auth.mjs";
 import crypto from "node:crypto";
 
 const PORT = process.env.CIS_PORT || "8904";
@@ -18,7 +19,7 @@ const daemon = spawn(process.execPath, ["index.mjs", "serve"], {
 });
 await sleep(700);
 
-const ws = new WebSocket(URL);
+const ws = new WebSocket(URL, { headers: authHeaders() });
 const waiters = new Map();
 const call = (tool, params = {}) => new Promise((res) => {
   const id = crypto.randomUUID(); waiters.set(id, res);

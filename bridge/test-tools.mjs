@@ -7,6 +7,7 @@
 // against the real extension (see WORKLOG / MORNING-REPORT).
 
 import { WebSocket } from "ws";
+import { authHeaders } from "./auth.mjs";
 import { spawn } from "node:child_process";
 import crypto from "node:crypto";
 
@@ -175,7 +176,7 @@ function startMockExtension() {
     },
   };
 
-  const ws = new WebSocket(URL);
+  const ws = new WebSocket(URL, { headers: authHeaders() });
   ws.on("open", () => ws.send(JSON.stringify({ type: "hello", role: "extension", platform: "macos" })));
   ws.on("message", (b) => {
     const m = JSON.parse(b.toString());
@@ -192,7 +193,7 @@ function startMockExtension() {
 // Test client
 // ---------------------------------------------------------------------------
 function client() {
-  const ws = new WebSocket(URL);
+  const ws = new WebSocket(URL, { headers: authHeaders() });
   const waiters = new Map();
   ws.on("message", (b) => {
     const m = JSON.parse(b.toString());

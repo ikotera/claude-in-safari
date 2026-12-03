@@ -3,6 +3,7 @@
 // Run with Safari open + extension enabled.  node verify-fixture.mjs
 import http from "node:http";
 import { WebSocket } from "ws";
+import { authHeaders } from "./auth.mjs";
 import crypto from "node:crypto";
 
 const FIXTURE_PORT = 8790;
@@ -35,7 +36,7 @@ const server = http.createServer((req, res) => {
 });
 await new Promise((r) => server.listen(FIXTURE_PORT, "127.0.0.1", r));
 
-const ws = new WebSocket("ws://127.0.0.1:8787");
+const ws = new WebSocket("ws://127.0.0.1:8787", { headers: authHeaders() });
 const waiters = new Map();
 const call = (tool, params = {}) => new Promise((res) => {
   const id = crypto.randomUUID(); waiters.set(id, res);

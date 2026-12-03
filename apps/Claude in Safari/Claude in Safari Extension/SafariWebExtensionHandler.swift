@@ -18,6 +18,22 @@ import SafariServices
 
 private let POLL_TIMEOUT: TimeInterval = 15
 
+/// Shared secret the daemon requires in the `X-CIS-Token` header. The daemon
+/// writes it to ~/Library/Application Support/Claude in Safari/bridge-token
+/// (0600); this sandboxed appex may read exactly that file via the
+/// `temporary-exception.files.home-relative-path.read-only` entitlement.
+/// NSHomeDirectory() is the container here, so resolve the real home.
+private func readBridgeToken() -> String? {
+    guard let pw = getpwuid(getuid()), let dir = pw.pointee.pw_dir else { return nil }
+    let path = String(cString: dir) + "/Library/Application Support/Claude in Safari/bridge-token"
+    guard let s = try? String(contentsOfFile: path, encoding: .utf8) else {
+        NSLog("ClaudeInSafari: cannot read bridge token file")
+        return nil
+    }
+    let t = s.trimmingCharacters(in: .whitespacesAndNewlines)
+    return t.isEmpty ? nil : t
+}
+
 /// Singleton WebSocket client to the bridge daemon. Lives as long as Safari
 /// keeps this extension process alive; reconnects lazily on demand.
 final class DaemonLink {
@@ -37,7 +53,9 @@ final class DaemonLink {
         cond.lock(); defer { cond.unlock() }
         if connected, task != nil { return }
         guard let url = URL(string: "ws://127.0.0.1:8787") else { return }
-        let t = session.webSocketTask(with: url)
+        var req = URLRequest(url: url)
+        if let token = readBridgeToken() { req.setValue(token, forHTTPHeaderField: "X-CIS-Token") }
+        let t = session.webSocketTask(with: req)
         task = t
         connected = true
         t.resume()
